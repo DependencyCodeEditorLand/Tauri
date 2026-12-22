@@ -20,6 +20,7 @@
   })
 
   const callbacks = new Map()
+  let staleCallbackReported = false
 
   function registerCallback(callback, once) {
     const identifier = uid()
@@ -40,9 +41,14 @@
     const callback = callbacks.get(id)
     if (callback) {
       callback(data)
-    } else {
-      console.warn(
-        `[TAURI] Couldn't find callback id ${id}. This might happen when the app is reloaded while Rust is running an asynchronous operation.`
+    } else if (!staleCallbackReported) {
+      // A page reload (the live dev server reloads the page while Rust async
+      // operations are still in flight) drops the previous document's
+      // callbacks, so every in-flight invoke resolves into a missing id.
+      // Report it once at debug level instead of a warning per call.
+      staleCallbackReported = true
+      console.debug(
+        `[TAURI] Ignoring callback id ${id} from a previous document (page reloaded during an asynchronous operation).`
       )
     }
   }
