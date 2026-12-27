@@ -1163,12 +1163,9 @@ impl WindowBuilder for WindowBuilderWrapper {
         tracing::warn!("unknown title bar style applied: {unknown}");
 
         #[cfg(not(feature = "tracing"))]
-        {
-          let _ = ::std::io::Write::write_fmt(
-            &mut ::std::io::stderr(),
-            ::std::format_args!("unknown title bar style applied: {unknown}\n"),
-          );
-        }
+        tauri_utils::diagnostics::best_effort_stderr(format_args!(
+          "unknown title bar style applied: {unknown}\n"
+        ));
       }
     }
     self
@@ -3804,12 +3801,9 @@ fn handle_user_message<T: UserEvent>(
                 tracing::warn!("unknown title bar style applied: {unknown}");
 
                 #[cfg(not(feature = "tracing"))]
-                {
-                  let _ = ::std::io::Write::write_fmt(
-                    &mut ::std::io::stderr(),
-                    ::std::format_args!("unknown title bar style applied: {unknown}\n"),
-                  );
-                }
+                tauri_utils::diagnostics::best_effort_stderr(format_args!(
+                  "unknown title bar style applied: {unknown}\n"
+                ));
               }
             };
           }
@@ -4500,7 +4494,29 @@ You may have it installed on another user account, but it is not available for t
     .expect("poisoned WebContext store");
   let is_first_context = web_context.is_empty();
   // the context must be stored on the HashMap because it must outlive the WebView on macOS
-  let automation_enabled = std::env::var("TAURI_WEBVIEW_AUTOMATION").as_deref() == Ok("true");
+  // Land: `set_allows_automation` is a no-op outside WebKitGTK, so only the BSD/Linux
+  // targets that compile Wry's gtk backend read `TAURI_WEBVIEW_AUTOMATION` (once,
+  // cached). Everywhere else the flag is a compile-time `false` and the `getenv` is
+  // dead-code eliminated.
+  #[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+  ))]
+  let automation_enabled = *{
+    static ONCE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    ONCE.get_or_init(|| std::env::var("TAURI_WEBVIEW_AUTOMATION").as_deref() == Ok("true"))
+  };
+  #[cfg(not(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+  )))]
+  let automation_enabled = false;
   let web_context_key = webview_attributes.data_directory;
   let entry = web_context.entry(web_context_key.clone());
   let web_context = match entry {
