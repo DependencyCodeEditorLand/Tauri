@@ -26,7 +26,7 @@ use crate::{
     OnPageLoad,
   },
   event::{EmitArgs, Event, EventId, EventTarget, Listeners},
-  ipc::{Invoke, InvokeHandler, RuntimeAuthority},
+  ipc::{Invoke, InvokeHandler, RuntimeAuthorityCell},
   plugin::PluginStore,
   resources::ResourceTable,
   utils::{Env, PackageInfo, config::Config},
@@ -186,7 +186,9 @@ impl Asset {
 
 #[default_runtime(crate::Wry, wry)]
 pub struct AppManager<R: Runtime> {
-  pub runtime_authority: Mutex<RuntimeAuthority>,
+  /// Land DCE: lock-free when the `dynamic-acl` feature is off (see
+  /// [`crate::ipc::RuntimeAuthorityCell`]).
+  pub runtime_authority: RuntimeAuthorityCell,
   pub window: window::WindowManager<R>,
   pub webview: webview::WebviewManager<R>,
   #[cfg(all(desktop, feature = "tray-icon"))]
@@ -299,7 +301,7 @@ impl<R: Runtime> AppManager<R> {
       });
 
     Self {
-      runtime_authority: Mutex::new(context.runtime_authority),
+      runtime_authority: RuntimeAuthorityCell::new(context.runtime_authority),
       window: window::WindowManager {
         windows: Mutex::default(),
         default_icon: context.default_window_icon,
