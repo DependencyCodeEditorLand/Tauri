@@ -24,6 +24,7 @@ pub mod acl;
 pub mod assets;
 pub mod config;
 pub mod config_v1;
+pub mod diagnostics;
 #[cfg(feature = "html-manipulation")]
 pub mod html;
 #[cfg(feature = "html-manipulation-2")]
