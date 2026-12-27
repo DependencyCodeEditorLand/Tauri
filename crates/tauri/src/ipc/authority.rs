@@ -186,6 +186,23 @@ impl RuntimeAuthority {
     self.has_app_acl
   }
 
+  /// Land: wire names of every application (non-plugin) command the resolved
+  /// ACL allows on at least one window, webview and origin, sorted ascending.
+  ///
+  /// Plugin commands are keyed `plugin:<name>|<command>` and are excluded, so
+  /// the result is directly comparable with an application's generated
+  /// command allowlist. Used by Mountain's startup drift check
+  /// (`Binary/Main/Entry/TauriSecurity::Fn`); read-only and allocation-light
+  /// (one `Vec<String>` per call, no lock when `dynamic-acl` is disabled).
+  pub fn app_command_allowlist(&self) -> Vec<String> {
+    self
+      .allowed_commands
+      .keys()
+      .filter(|key| !key.starts_with("plugin:"))
+      .cloned()
+      .collect()
+  }
+
   #[doc(hidden)]
   pub fn __allow_command(&mut self, command: String, context: ExecutionContext) {
     self.allowed_commands.insert(
@@ -931,6 +948,30 @@ mod tests {
         &Origin::Local
       ),
       Some(resolved_cmd)
+    );
+  }
+
+  #[test]
+  fn app_command_allowlist_excludes_plugin_commands() {
+    let allowed_commands = [
+      ("GetStatus".to_string(), Vec::new()),
+      ("plugin:event|emit".to_string(), Vec::new()),
+      ("Alpha".to_string(), Vec::new()),
+    ]
+    .into_iter()
+    .collect();
+
+    let authority = RuntimeAuthority::new(
+      Default::default(),
+      Resolved {
+        allowed_commands,
+        ..Default::default()
+      },
+    );
+
+    assert_eq!(
+      authority.app_command_allowlist(),
+      vec!["Alpha".to_string(), "GetStatus".to_string()]
     );
   }
 

@@ -981,6 +981,22 @@ macro_rules! shared_app_impl {
         self.manager.config()
       }
 
+      /// Land: snapshot of the application command wire names allowed by the
+      /// embedded Tauri ACL (plugin commands excluded), sorted ascending.
+      ///
+      /// Used by Mountain's startup drift check to compare the generated
+      /// static allowlist with the ACL actually compiled into this binary.
+      /// With `dynamic-acl` disabled this is a plain reference read, not a
+      /// mutex lock.
+      pub fn acl_app_commands(&self) -> Vec<String> {
+        self
+          .manager
+          .runtime_authority
+          .lock()
+          .unwrap()
+          .app_command_allowlist()
+      }
+
       /// Gets the app's package information.
       pub fn package_info(&self) -> &PackageInfo {
         self.manager.package_info()
