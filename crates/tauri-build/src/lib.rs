@@ -741,7 +741,17 @@ pub fn try_build(attributes: Attributes) -> Result<()> {
 
   acl::build(&out_dir, target, &config, &attributes)?;
 
-  tauri_utils::plugin::save_global_api_scripts_paths(&out_dir, None);
+  // Land DCE: when `withGlobalTauri` is disabled there is no global API to
+  // inject, so do not collect plugin `GLOBAL_API_SCRIPT_PATH` metadata or
+  // write the script-path list. `tauri-codegen` already skips reading it in
+  // that case; dropping the write here also removes the stale list so no
+  // later codegen can pick up scripts from a previous build.
+  if config.app.with_global_tauri {
+    tauri_utils::plugin::save_global_api_scripts_paths(&out_dir, None);
+  } else {
+    let _ =
+      std::fs::remove_file(out_dir.join(tauri_utils::plugin::GLOBAL_API_SCRIPT_FILE_LIST_PATH));
+  }
 
   println!("cargo:rustc-env=TAURI_ENV_TARGET_TRIPLE={target_triple}");
   // when running codegen in this build script, we need to access the env var directly
