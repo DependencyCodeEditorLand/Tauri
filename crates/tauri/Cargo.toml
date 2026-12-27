@@ -187,6 +187,7 @@ default = [
   "compression",
   "common-controls-v6",
   "dynamic-acl",
+  "global-api",
   "x11",
   "dbus",
 ]
@@ -231,6 +232,14 @@ image-ico = ["image/ico"]
 image-png = ["image/png"]
 macos-proxy = ["tauri-runtime-wry?/macos-proxy"]
 dynamic-acl = []
+# Land: compile-time gate for the `window.__TAURI__` global API embedding
+# lane (`scripts/bundle.global.js` and every plugin's `api-iife.js`). When
+# the app sets `app.withGlobalTauri: false` it must also build with this
+# feature off so the build script neither canonicalizes/tracks the bundle
+# nor emits the `GLOBAL_API_SCRIPT_PATH` cargo metadata that plugins collect.
+# `tauri-codegen` already emits `plugin_global_api_scripts = None` when the
+# config flag is false; this feature removes the remaining build-time lane.
+global-api = []
 specta = ["dep:specta"]
 url-pattern = ["tauri-utils/url-pattern", "tauri-macros/url-pattern"]
 

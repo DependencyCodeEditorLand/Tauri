@@ -261,6 +261,10 @@ fn main() {
   let dev = !custom_protocol;
   alias("custom_protocol", custom_protocol);
   alias("dev", dev);
+  // Land: `global-api` is default-on upstream and turned off by apps that set
+  // `app.withGlobalTauri: false` (Land does). Keep the whole global API
+  // embedding lane out of those builds.
+  let global_api = has_feature(&mut checked_features, "global-api");
 
   println!("cargo:dev={dev}");
 
@@ -283,7 +287,6 @@ fn main() {
     "build.rs",
     "Cargo.toml",
     "permissions",
-    "scripts/bundle.global.js",
     "scripts/core.js",
     "scripts/freeze_prototype.js",
     "scripts/init.js",
@@ -300,6 +303,9 @@ fn main() {
     "src/window/scripts/drag.js",
   ] {
     println!("cargo:rerun-if-changed={path}");
+  }
+  if global_api {
+    println!("cargo:rerun-if-changed=scripts/bundle.global.js");
   }
 
   let checked_features_out_path = out_dir.join("checked_features");
@@ -389,14 +395,16 @@ fn main() {
     }
   }
 
-  let tauri_global_scripts = PathBuf::from("./scripts/bundle.global.js")
-    .canonicalize()
-    .expect("failed to canonicalize tauri global API script path");
-  tauri_utils::plugin::define_global_api_script_path(&tauri_global_scripts);
-  // This should usually be done in `tauri-build`,
-  // but we need to do this here for the examples in this workspace to work as they don't have build scripts
-  if is_tauri_workspace {
-    tauri_utils::plugin::save_global_api_scripts_paths(&out_dir, Some(tauri_global_scripts));
+  if global_api {
+    let tauri_global_scripts = PathBuf::from("./scripts/bundle.global.js")
+      .canonicalize()
+      .expect("failed to canonicalize tauri global API script path");
+    tauri_utils::plugin::define_global_api_script_path(&tauri_global_scripts);
+    // This should usually be done in `tauri-build`,
+    // but we need to do this here for the examples in this workspace to work as they don't have build scripts
+    if is_tauri_workspace {
+      tauri_utils::plugin::save_global_api_scripts_paths(&out_dir, Some(tauri_global_scripts));
+    }
   }
 
   let permissions = define_permissions(&out_dir);
