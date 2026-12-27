@@ -24,11 +24,25 @@
     osName !== 'android' &&
     !(typeof window !== 'undefined' && window.location && window.location.protocol === 'https:')
 
+  // Land: during `pagehide` the document is being torn down and the webview
+  // aborts every in-flight fetch to the IPC custom protocol. The Sky bridge
+  // sets this flag for its synchronous cleanup pass so the unlisten commands
+  // use the synchronous postMessage transport instead of starting fetches
+  // that are guaranteed to reject and warn once per listener.
+  function shouldForcePostMessage() {
+    return (
+      typeof window !== 'undefined' &&
+      window.__LAND_FORCE_POSTMESSAGE_IPC__ === true
+    )
+  }
+
   function sendIpcMessage(message) {
     const { cmd, callback, error, payload, options } = message
+    const forcePostMessage = shouldForcePostMessage()
 
     if (
       !customProtocolIpcFailed
+      && !forcePostMessage
       && (canUseCustomProtocol || cmd === fetchChannelDataCommand)
     ) {
       const { contentType, data } = processIpcMessage(payload)
