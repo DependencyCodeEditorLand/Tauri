@@ -81,6 +81,7 @@ pub fn plugin_config<T: DeserializeOwned>(name: &str) -> Option<T> {
 pub struct Builder<'a> {
   commands: &'a [&'static str],
   global_scope_schema: Option<schemars::schema::RootSchema>,
+  #[cfg_attr(not(feature = "global-api"), allow(dead_code))]
   global_api_script_path: Option<PathBuf>,
   android_path: Option<PathBuf>,
   ios_path: Option<PathBuf>,
@@ -197,6 +198,10 @@ impl<'a> Builder<'a> {
       acl::build::define_global_scope_schema(global_scope_schema, &name, &out_dir)?;
     }
 
+    // Land DCE: `global-api` is a default-on feature. Apps with
+    // `app.withGlobalTauri: false` disable it so plugin build scripts stop
+    // emitting script metadata that the app would never embed.
+    #[cfg(feature = "global-api")]
     if let Some(path) = self.global_api_script_path {
       tauri_utils::plugin::define_global_api_script_path(&path);
     }
