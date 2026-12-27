@@ -14,6 +14,12 @@ rust-version.workspace = true
 features = ["build", "runtime"]
 
 [features]
+default = ["global-api"]
+# Land: emit the `GLOBAL_API_SCRIPT_PATH` cargo metadata collected by
+# `tauri-build`/`tauri-codegen` for `window.__TAURI__` injection. Disable for
+# apps built with `app.withGlobalTauri: false` (Land's PluginsWorkspace
+# dependency sets `default-features = false`).
+global-api = []
 build = [
   "dep:anyhow",
   "dep:serde",
