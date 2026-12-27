@@ -2623,9 +2623,14 @@ tauri::Builder::default()
           unsafe { std::env::set_var("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", exe_dir.join(path)) };
         } else {
           #[cfg(debug_assertions)]
-          eprintln!(
-            "failed to resolve resource directory; fallback to the installed Webview2 runtime."
-          );
+          {
+            let _ = ::std::io::Write::write_fmt(
+              &mut ::std::io::stderr(),
+              ::std::format_args!(
+                "failed to resolve resource directory; fallback to the installed Webview2 runtime.\n"
+              ),
+            );
+          }
         }
       }
     }
@@ -2702,12 +2707,22 @@ tauri::Builder::default()
           }
         } else if is_packaged {
           #[cfg(debug_assertions)]
-          eprintln!("failed to resolve GStreamer plugin directory; media playback may not work.");
+          {
+            let _ = ::std::io::Write::write_fmt(
+              &mut ::std::io::stderr(),
+              ::std::format_args!(
+                "failed to resolve GStreamer plugin directory; media playback may not work.\n"
+              ),
+            );
+          }
         } else if cfg!(dev) && current_plugin_path.is_none() {
           // With a local tools directory the CLI passes the plugin through
           // `GST_PLUGIN_PATH` instead, so only complain when that is missing too.
-          eprintln!(
-            "the GStreamer plugin for `asset://` media is not installed yet, audio and video over `asset://` will not play. Run `tauri dev` or `tauri build` once to install it."
+          let _ = ::std::io::Write::write_fmt(
+            &mut ::std::io::stderr(),
+            ::std::format_args!(
+              "the GStreamer plugin for `asset://` media is not installed yet, audio and video over `asset://` will not play. Run `tauri dev` or `tauri build` once to install it.\n"
+            ),
           );
         }
 

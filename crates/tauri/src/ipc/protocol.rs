@@ -13,8 +13,8 @@ use crate::{
 use http::{
   HeaderValue, Method, Request, StatusCode,
   header::{
-    ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_EXPOSE_HEADERS,
-    CONTENT_TYPE,
+    ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
+    ACCESS_CONTROL_EXPOSE_HEADERS, ACCESS_CONTROL_MAX_AGE, CONTENT_TYPE,
   },
 };
 use url::Url;
@@ -165,6 +165,21 @@ pub fn get<R: Runtime>(manager: Arc<AppManager<R>>) -> UriSchemeProtocolHandler 
         let mut r = http::Response::new(Vec::new().into());
         r.headers_mut()
           .insert(ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("*"));
+        // Every custom-protocol IPC request carries non-safelisted headers
+        // (`Tauri-Callback`, `Tauri-Error`, `Tauri-Invoke-Key`), so the webview
+        // sends a CORS preflight before each new command URL. Without
+        // `Access-Control-Max-Age` Chromium only caches that preflight for its
+        // 5 second default, making frequently invoked commands (Land's
+        // `MountainIPCInvoke` in particular) pay an extra custom-protocol
+        // round trip. Cache the successful preflight for 10 minutes instead;
+        // the allowed origin/methods/headers are static, so this cannot make a
+        // previously rejected request succeed.
+        r.headers_mut().insert(
+          ACCESS_CONTROL_ALLOW_METHODS,
+          HeaderValue::from_static("POST, OPTIONS"),
+        );
+        r.headers_mut()
+          .insert(ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));
 
         respond(r);
       }

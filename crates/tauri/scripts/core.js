@@ -76,7 +76,10 @@
 
   function waitForIpc() {
     if ('ipc' in window.__TAURI_INTERNALS__) {
-      for (const action of ipcQueue) {
+      isWaitingForIpc = false
+      // Drain the queue once: queued actions must not replay later and their
+      // closures (including the invoke payload) should be released.
+      for (const action of ipcQueue.splice(0)) {
         action()
       }
     } else {

@@ -1304,7 +1304,11 @@ impl<R: Runtime, M: Manager<R>> WebviewWindowBuilder<'_, R, M> {
   ///
   /// ## Platform-specific
   ///
-  /// - **Linux / Windows / Android**: Unsupported. Workarounds like a pending WebLock transaction might suffice.
+  /// - **Linux / Android**: Unsupported. Workarounds like a pending WebLock transaction might suffice.
+  /// - **Windows**: Supported for [`BackgroundThrottlingPolicy::Disabled`] through the vendored Wry fork,
+  ///   which adds `--disable-background-timer-throttling`, `--disable-backgrounding-occluded-windows`
+  ///   and `--disable-renderer-backgrounding` to the WebView2 browser arguments.
+  ///   `Throttle` and `Suspend` keep WebView2's defaults.
   /// - **iOS**: Supported since version 17.0+.
   /// - **macOS**: Supported since version 14.0+.
   ///
@@ -1343,7 +1347,8 @@ impl<R: Runtime, M: Manager<R>> WebviewWindowBuilder<'_, R, M> {
 
   /// Controls the WebView's browser-level general autofill behavior.
   ///
-  /// **This option does not disable password or credit card autofill.**
+  /// **This option does not disable credit card autofill.** In Land's vendored Wry fork,
+  /// Windows password autosave is always disabled separately as browser chrome.
   ///
   /// When set to `false`, the WebView will not automatically populate
   /// general form fields using previously stored data such as addresses

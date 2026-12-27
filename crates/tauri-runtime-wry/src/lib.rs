@@ -1163,7 +1163,12 @@ impl WindowBuilder for WindowBuilderWrapper {
         tracing::warn!("unknown title bar style applied: {unknown}");
 
         #[cfg(not(feature = "tracing"))]
-        eprintln!("unknown title bar style applied: {unknown}");
+        {
+          let _ = ::std::io::Write::write_fmt(
+            &mut ::std::io::stderr(),
+            ::std::format_args!("unknown title bar style applied: {unknown}\n"),
+          );
+        }
       }
     }
     self
@@ -3799,7 +3804,12 @@ fn handle_user_message<T: UserEvent>(
                 tracing::warn!("unknown title bar style applied: {unknown}");
 
                 #[cfg(not(feature = "tracing"))]
-                eprintln!("unknown title bar style applied: {unknown}");
+                {
+                  let _ = ::std::io::Write::write_fmt(
+                    &mut ::std::io::stderr(),
+                    ::std::format_args!("unknown title bar style applied: {unknown}\n"),
+                  );
+                }
               }
             };
           }

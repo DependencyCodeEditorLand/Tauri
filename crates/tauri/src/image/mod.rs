@@ -77,7 +77,14 @@ pub fn default_window_icon_from_app_icon_resource() -> Option<Image<'static>> {
     Err(e) => {
       // a logger is usually not installed yet when `generate_context!` runs
       #[cfg(debug_assertions)]
-      eprintln!("failed to load the default window icon from the application icon resource: {e}");
+      {
+        let _ = ::std::io::Write::write_fmt(
+          &mut ::std::io::stderr(),
+          ::std::format_args!(
+            "failed to load the default window icon from the application icon resource: {e}\n"
+          ),
+        );
+      }
       log::warn!("failed to load the default window icon from the application icon resource: {e}");
       None
     }

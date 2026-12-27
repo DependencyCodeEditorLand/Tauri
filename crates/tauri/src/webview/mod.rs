@@ -1365,7 +1365,11 @@ fn main() {
   ///
   /// ## Platform-specific
   ///
-  /// - **Linux / Windows / Android**: Unsupported. Workarounds like a pending WebLock transaction might suffice.
+  /// - **Linux / Android**: Unsupported. Workarounds like a pending WebLock transaction might suffice.
+  /// - **Windows**: Supported for [`BackgroundThrottlingPolicy::Disabled`] through the vendored Wry fork,
+  ///   which adds `--disable-background-timer-throttling`, `--disable-backgrounding-occluded-windows`
+  ///   and `--disable-renderer-backgrounding` to the WebView2 browser arguments.
+  ///   `Throttle` and `Suspend` keep WebView2's defaults.
   /// - **iOS**: Supported since version 17.0+.
   /// - **macOS**: Supported since version 14.0+.
   ///
@@ -2168,10 +2172,15 @@ tauri::Builder::default()
       );
 
       #[cfg(not(feature = "tracing"))]
-      eprintln!(
-        "__TAURI_INVOKE_KEY__ expected {expected} but received {}",
-        request.invoke_key
-      );
+      {
+        let _ = ::std::io::Write::write_fmt(
+          &mut ::std::io::stderr(),
+          ::std::format_args!(
+            "__TAURI_INVOKE_KEY__ expected {expected} but received {}\n",
+            request.invoke_key
+          ),
+        );
+      }
 
       return;
     }

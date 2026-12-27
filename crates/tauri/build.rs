@@ -271,6 +271,37 @@ fn main() {
 
   let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
 
+  // Runtime JavaScript is embedded at compile time via `include_str!`, either
+  // directly or through `serialize_to_javascript`'s `#[default_template]`
+  // expansion. rustc records those files in dep-info, but this build script
+  // emitted no `rerun-if-changed` for them, so script-only edits could reuse
+  // stale build-script output (previously worked around with `cargo clean`).
+  // Track every embedded script explicitly, plus the permission manifests
+  // this script reads. `permissions` is a directory; Cargo watches it
+  // recursively. Paths are relative to the crate manifest directory.
+  for path in [
+    "build.rs",
+    "Cargo.toml",
+    "permissions",
+    "scripts/bundle.global.js",
+    "scripts/core.js",
+    "scripts/freeze_prototype.js",
+    "scripts/init.js",
+    "scripts/ipc-protocol.js",
+    "scripts/ipc.js",
+    "scripts/isolation.js",
+    "scripts/pattern.js",
+    "scripts/process-ipc-message-fn.js",
+    "src/event/init.js",
+    "src/path/init.js",
+    "src/webview/scripts/print.js",
+    "src/webview/scripts/toggle-devtools.js",
+    "src/webview/scripts/zoom-hotkey.js",
+    "src/window/scripts/drag.js",
+  ] {
+    println!("cargo:rerun-if-changed={path}");
+  }
+
   let checked_features_out_path = out_dir.join("checked_features");
   // file is used by a unit test in src/lib.rs to check that the features checked do exist in the Cargo.toml
   std::fs::write(checked_features_out_path, checked_features.join(","))
