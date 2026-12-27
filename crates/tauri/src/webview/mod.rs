@@ -2172,15 +2172,10 @@ tauri::Builder::default()
       );
 
       #[cfg(not(feature = "tracing"))]
-      {
-        let _ = ::std::io::Write::write_fmt(
-          &mut ::std::io::stderr(),
-          ::std::format_args!(
-            "__TAURI_INVOKE_KEY__ expected {expected} but received {}\n",
-            request.invoke_key
-          ),
-        );
-      }
+      tauri_utils::diagnostics::best_effort_stderr(format_args!(
+        "__TAURI_INVOKE_KEY__ expected {expected} but received {}\n",
+        request.invoke_key
+      ));
 
       return;
     }
@@ -2202,30 +2197,6 @@ tauri::Builder::default()
 
     let message = InvokeMessage::new(self, request.cmd.to_string(), request.body, request.headers);
 
-    let acl_origin = if is_local {
-      Origin::Local
-    } else {
-      Origin::Remote {
-        url: request.url.clone(),
-      }
-    };
-    let (resolved_acl, has_app_acl_manifest) = {
-      let runtime_authority = manager.runtime_authority.lock().unwrap();
-      let acl = runtime_authority.resolve_access(
-        &request.cmd,
-        message.webview.window_ref().label(),
-        message.webview.label(),
-        &acl_origin,
-      );
-      (acl, runtime_authority.has_app_manifest())
-    };
-
-    let mut invoke = Invoke {
-      message,
-      resolver: resolver.clone(),
-      acl: resolved_acl,
-    };
-
     let plugin_command = request.cmd.strip_prefix("plugin:").map(|raw_command| {
       let mut tokens = raw_command.split('|');
       // safe to unwrap: split always has a least one item
@@ -2233,6 +2204,41 @@ tauri::Builder::default()
       let command = tokens.next().map(|c| c.to_string()).unwrap_or_default();
       (plugin, command)
     });
+
+    let acl_origin = if is_local {
+      Origin::Local
+    } else {
+      Origin::Remote {
+        url: request.url.clone(),
+      }
+    };
+    // Land DCE: a local app command cannot be present in the ACL when the app
+    // defines no ACL manifest (`has_app_acl == false`): the resolved authority
+    // only holds raw command keys for the app manifest and `plugin:*` keys for
+    // plugin commands. Skip the authority lookup (two BTreeMap probes plus
+    // origin matching) for that hot path. With `dynamic-acl` disabled the
+    // `lock()` below is a zero-cost reference wrap, not a mutex.
+    let (resolved_acl, has_app_acl_manifest) = {
+      let runtime_authority = manager.runtime_authority.lock().unwrap();
+      let has_app_acl_manifest = runtime_authority.has_app_manifest();
+      if plugin_command.is_none() && is_local && !has_app_acl_manifest {
+        (None, false)
+      } else {
+        let acl = runtime_authority.resolve_access(
+          &request.cmd,
+          message.webview.window_ref().label(),
+          message.webview.label(),
+          &acl_origin,
+        );
+        (acl, has_app_acl_manifest)
+      }
+    };
+
+    let mut invoke = Invoke {
+      message,
+      resolver: resolver.clone(),
+      acl: resolved_acl,
+    };
 
     // Check ACL on plugin commands, when the app defined its ACL manifest,
     // or when the request comes from a non-local (remote) origin.  This
