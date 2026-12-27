@@ -100,6 +100,59 @@ macro_rules! runtime_authority {
   };
 }
 
+/// Land DCE: storage for the application's [`RuntimeAuthority`].
+///
+/// With the `dynamic-acl` feature the authority can be mutated at runtime
+/// (`Manager::add_capability`), so it lives behind a `Mutex`. Without that
+/// feature the authority is immutable after construction: it is stored inline
+/// and [`Self::lock`] hands out a plain reference guard. That removes a
+/// mutex lock/unlock from every IPC invoke and every scope lookup in release
+/// builds, and lets the compiler inline the read-only fast path.
+pub(crate) struct RuntimeAuthorityCell {
+  #[cfg(feature = "dynamic-acl")]
+  inner: std::sync::Mutex<RuntimeAuthority>,
+  #[cfg(not(feature = "dynamic-acl"))]
+  inner: RuntimeAuthority,
+}
+
+impl RuntimeAuthorityCell {
+  pub(crate) fn new(authority: RuntimeAuthority) -> Self {
+    Self {
+      #[cfg(feature = "dynamic-acl")]
+      inner: std::sync::Mutex::new(authority),
+      #[cfg(not(feature = "dynamic-acl"))]
+      inner: authority,
+    }
+  }
+
+  #[cfg(feature = "dynamic-acl")]
+  pub(crate) fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, RuntimeAuthority>> {
+    self.inner.lock()
+  }
+
+  /// Without `dynamic-acl` the authority is read-only, so "locking" is a
+  /// zero-cost reference wrap. `Infallible` keeps the call sites' `.unwrap()`
+  /// working unchanged (and is compiled away).
+  #[cfg(not(feature = "dynamic-acl"))]
+  pub(crate) fn lock(&self) -> Result<RuntimeAuthorityRef<'_>, std::convert::Infallible> {
+    Ok(RuntimeAuthorityRef(&self.inner))
+  }
+}
+
+/// Read-only guard returned by [`RuntimeAuthorityCell::lock`] when
+/// `dynamic-acl` is disabled.
+#[cfg(not(feature = "dynamic-acl"))]
+pub(crate) struct RuntimeAuthorityRef<'a>(&'a RuntimeAuthority);
+
+#[cfg(not(feature = "dynamic-acl"))]
+impl std::ops::Deref for RuntimeAuthorityRef<'_> {
+  type Target = RuntimeAuthority;
+
+  fn deref(&self) -> &RuntimeAuthority {
+    self.0
+  }
+}
+
 impl RuntimeAuthority {
   /// Construct a new [`RuntimeAuthority`] from the ACL
   ///

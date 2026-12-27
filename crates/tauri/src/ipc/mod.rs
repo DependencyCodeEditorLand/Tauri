@@ -31,6 +31,7 @@ mod command;
 pub(crate) mod format_callback;
 pub(crate) mod protocol;
 
+pub(crate) use authority::RuntimeAuthorityCell;
 pub use authority::{
   CommandScope, GlobalScope, Origin, RuntimeAuthority, ScopeObject, ScopeObjectMatch, ScopeValue,
 };

@@ -13,13 +13,17 @@ use crate::{
 use http::{
   HeaderValue, Method, Request, StatusCode,
   header::{
-    ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
-    ACCESS_CONTROL_EXPOSE_HEADERS, ACCESS_CONTROL_MAX_AGE, CONTENT_TYPE,
+    ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_EXPOSE_HEADERS,
+    CONTENT_TYPE,
   },
 };
 use url::Url;
 
 use super::{CallbackFn, InvokeResponse};
+
+// Land patch boundary: the CORS preflight cache policy lives in its own module so the
+// upstream handler only carries a single call. See `protocol/preflight.rs`.
+mod preflight;
 
 const TAURI_CALLBACK_HEADER_NAME: &str = "Tauri-Callback";
 const TAURI_ERROR_HEADER_NAME: &str = "Tauri-Error";
@@ -165,21 +169,8 @@ pub fn get<R: Runtime>(manager: Arc<AppManager<R>>) -> UriSchemeProtocolHandler 
         let mut r = http::Response::new(Vec::new().into());
         r.headers_mut()
           .insert(ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("*"));
-        // Every custom-protocol IPC request carries non-safelisted headers
-        // (`Tauri-Callback`, `Tauri-Error`, `Tauri-Invoke-Key`), so the webview
-        // sends a CORS preflight before each new command URL. Without
-        // `Access-Control-Max-Age` Chromium only caches that preflight for its
-        // 5 second default, making frequently invoked commands (Land's
-        // `MountainIPCInvoke` in particular) pay an extra custom-protocol
-        // round trip. Cache the successful preflight for 10 minutes instead;
-        // the allowed origin/methods/headers are static, so this cannot make a
-        // previously rejected request succeed.
-        r.headers_mut().insert(
-          ACCESS_CONTROL_ALLOW_METHODS,
-          HeaderValue::from_static("POST, OPTIONS"),
-        );
-        r.headers_mut()
-          .insert(ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));
+        // Land: cache the successful preflight (see `protocol/preflight.rs`).
+        preflight::cache_headers(r.headers_mut());
 
         respond(r);
       }
