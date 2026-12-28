@@ -188,7 +188,7 @@ impl Asset {
 pub struct AppManager<R: Runtime> {
   /// Land DCE: lock-free when the `dynamic-acl` feature is off (see
   /// [`crate::ipc::RuntimeAuthorityCell`]).
-  pub runtime_authority: RuntimeAuthorityCell,
+  pub(crate) runtime_authority: RuntimeAuthorityCell,
   pub window: window::WindowManager<R>,
   pub webview: webview::WebviewManager<R>,
   #[cfg(all(desktop, feature = "tray-icon"))]
