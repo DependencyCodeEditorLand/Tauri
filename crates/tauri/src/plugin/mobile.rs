@@ -392,7 +392,7 @@ pub(crate) fn run_command<R: Runtime, C: AsRef<str>, F: FnOnce(PluginResponse) +
   payload: serde_json::Value,
   handler: F,
 ) -> Result<(), PluginInvokeError> {
-  use jni::{Env, JValue, errors::Error as JniError, objects::JObject};
+  use jni::{Env, JValue, errors::Error as JniError, objects::{JObject, Reference}};
 
   fn run(
     id: i32,

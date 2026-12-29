@@ -552,8 +552,8 @@ impl<R: Runtime> WebviewManager<R> {
           .env
           .call_method(
             ctx.activity,
-            "getPluginManager",
-            "()Lapp/tauri/plugin/PluginManager;",
+            jni::jni_str!("getPluginManager"),
+            jni::jni_sig!("()Lapp/tauri/plugin/PluginManager;"),
             &[],
           )?
           .l()?;
@@ -561,9 +561,9 @@ impl<R: Runtime> WebviewManager<R> {
         // tell the manager the webview is ready
         ctx.env.call_method(
           plugin_manager,
-          "onWebViewCreated",
-          "(Landroid/webkit/WebView;)V",
-          &[ctx.webview.into()],
+          jni::jni_str!("onWebViewCreated"),
+          jni::jni_sig!("(Landroid/webkit/WebView;)V"),
+          &[jni::JValue::Object(ctx.webview)],
         )?;
 
         Ok(())

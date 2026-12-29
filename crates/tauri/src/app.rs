@@ -1312,9 +1312,13 @@ macro_rules! shared_app_impl {
 
         runtime_handle.run_on_android_context(move |env, _activity, _webview| {
           let supports = (|| {
-            let version_class = env.find_class("android/os/Build$VERSION")?;
+            let version_class = env.find_class(jni::jni_str!("android/os/Build$VERSION"))?;
             let sdk = env
-              .get_static_field(version_class, "SDK_INT", "I")?
+              .get_static_field(
+                version_class,
+                jni::jni_str!("SDK_INT"),
+                jni::jni_sig!("I"),
+              )?
               .i()
               .unwrap_or_default();
             crate::Result::Ok(sdk >= 32)
