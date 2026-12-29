@@ -169,7 +169,7 @@ macro_rules! android_binding {
 
     // this function is a glue between PluginManager.kt > handlePluginResponse and Rust
     #[allow(non_snake_case)]
-    pub fn handlePluginResponse(
+    pub unsafe fn handlePluginResponse(
       env: &mut Env<'_>,
       _: JClass,
       id: i32,
@@ -182,7 +182,7 @@ macro_rules! android_binding {
 
     // this function is a glue between PluginManager.kt > sendChannelData and Rust
     #[allow(non_snake_case)]
-    pub fn sendChannelData(
+    pub unsafe fn sendChannelData(
       env: &mut Env<'_>,
       _: JClass,
       id: i64,
