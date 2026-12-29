@@ -40,7 +40,7 @@ pub(crate) fn register_channel(channel: Channel<serde_json::Value>) {
 /// Glue between Rust and the Kotlin code that sends the plugin response back.
 #[cfg(target_os = "android")]
 pub fn handle_android_plugin_response(
-  env: &mut jni::JNIEnv<'_>,
+  env: &mut jni::Env<'_>,
   id: i32,
   success: jni::objects::JString<'_>,
   error: jni::objects::JString<'_>,
@@ -57,12 +57,12 @@ pub fn handle_android_plugin_response(
     (true, true) => (serde_json::Value::Null, true),
     // error null
     (false, true) => (
-      serde_json::from_str(env.get_string(&success).unwrap().to_str().unwrap()).unwrap(),
+      serde_json::from_str(&success.try_to_string(env).unwrap()).unwrap(),
       true,
     ),
     // success null
     (true, false) => (
-      serde_json::from_str(env.get_string(&error).unwrap().to_str().unwrap()).unwrap(),
+      serde_json::from_str(&error.try_to_string(env).unwrap()).unwrap(),
       false,
     ),
     // both are set - impossible in the Kotlin code
@@ -78,12 +78,12 @@ pub fn handle_android_plugin_response(
 /// Glue between Rust and the Kotlin code that sends the channel data.
 #[cfg(target_os = "android")]
 pub fn send_channel_data(
-  env: &mut jni::JNIEnv<'_>,
+  env: &mut jni::Env<'_>,
   channel_id: i64,
   data_str: jni::objects::JString<'_>,
 ) {
   let data: serde_json::Value =
-    serde_json::from_str(env.get_string(&data_str).unwrap().to_str().unwrap()).unwrap();
+    serde_json::from_str(&data_str.try_to_string(env).unwrap()).unwrap();
 
   // Clone the channel out and drop the lock before send(): send() can block
   // delivering to the webview, and holding CHANNELS across it deadlocks a
@@ -150,10 +150,10 @@ impl<R: Runtime, C: DeserializeOwned> PluginApi<R, C> {
     plugin_identifier: &str,
     class_name: &str,
   ) -> Result<PluginHandle<R>, PluginInvokeError> {
-    use jni::{JNIEnv, errors::Error as JniError, objects::JObject};
+    use jni::{Env, JValue, errors::Error as JniError, objects::JObject};
 
     fn initialize_plugin<R: Runtime>(
-      env: &mut JNIEnv<'_>,
+      env: &mut Env<'_>,
       activity: &JObject<'_>,
       webview: &JObject<'_>,
       runtime_handle: &R::Handle,
@@ -165,8 +165,8 @@ impl<R: Runtime, C: DeserializeOwned> PluginApi<R, C> {
       let plugin_class = runtime_handle.find_class(env, activity, plugin_class)?;
       let plugin = env.new_object(
         plugin_class,
-        "(Landroid/app/Activity;)V",
-        &[activity.into()],
+        jni::jni_sig!("(Landroid/app/Activity;)V"),
+        &[JValue::Object(activity)],
       )?;
 
       // load plugin
@@ -177,13 +177,13 @@ impl<R: Runtime, C: DeserializeOwned> PluginApi<R, C> {
       let config = env.new_string(serde_json::to_string(plugin_config).unwrap())?;
       env.call_method(
         plugin_manager,
-        "load",
-        "(Landroid/webkit/WebView;Ljava/lang/String;Lapp/tauri/plugin/Plugin;Ljava/lang/String;)V",
+        jni::jni_str!("load"),
+        jni::jni_sig!("(Landroid/webkit/WebView;Ljava/lang/String;Lapp/tauri/plugin/Plugin;Ljava/lang/String;)V"),
         &[
-          webview.into(),
-          (&plugin_name).into(),
-          (&plugin).into(),
-          (&config).into(),
+          JValue::Object(webview),
+          JValue::Object(&plugin_name),
+          JValue::Object(&plugin),
+          JValue::Object(&config),
         ],
       )?;
 
@@ -370,14 +370,14 @@ extern "C" fn send_channel_data_handler(
 
 #[cfg(target_os = "android")]
 fn android_plugin_manager<'local>(
-  env: &mut jni::JNIEnv<'local>,
+  env: &mut jni::Env<'local>,
   activity: &jni::objects::JObject<'_>,
 ) -> Result<jni::objects::JObject<'local>, jni::errors::Error> {
   env
     .call_method(
       activity,
-      "getPluginManager",
-      "()Lapp/tauri/plugin/PluginManager;",
+      jni::jni_str!("getPluginManager"),
+      jni::jni_sig!("()Lapp/tauri/plugin/PluginManager;"),
       &[],
     )?
     .l()
@@ -392,14 +392,14 @@ pub(crate) fn run_command<R: Runtime, C: AsRef<str>, F: FnOnce(PluginResponse) +
   payload: serde_json::Value,
   handler: F,
 ) -> Result<(), PluginInvokeError> {
-  use jni::{JNIEnv, errors::Error as JniError, objects::JObject};
+  use jni::{Env, JValue, errors::Error as JniError, objects::JObject};
 
   fn run(
     id: i32,
     plugin: &str,
     command: &str,
     payload: &str,
-    env: &mut JNIEnv<'_>,
+    env: &mut Env<'_>,
     activity: &JObject<'_>,
     contextual: bool,
   ) -> Result<(), JniError> {
@@ -408,27 +408,27 @@ pub(crate) fn run_command<R: Runtime, C: AsRef<str>, F: FnOnce(PluginResponse) +
     let data = env.new_string(payload)?;
     let plugin_manager = android_plugin_manager(env, activity)?;
     let args = [
-      id.into(),
-      (&plugin).into(),
-      (&command).into(),
-      (&data).into(),
-      activity.into(),
+      JValue::Int(id),
+      JValue::Object(&plugin),
+      JValue::Object(&command),
+      JValue::Object(&data),
+      JValue::Object(activity),
     ];
-    let (method, signature, args) = if contextual {
-      (
-        "runCommandWithContext",
-        "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/app/Activity;)V",
-        &args[..],
-      )
+    if contextual {
+      env.call_method(
+        plugin_manager,
+        jni::jni_str!("runCommandWithContext"),
+        jni::jni_sig!("(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Landroid/app/Activity;)V"),
+        &args,
+      )?;
     } else {
-      (
-        "runCommand",
-        "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+      env.call_method(
+        plugin_manager,
+        jni::jni_str!("runCommand"),
+        jni::jni_sig!("(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"),
         &args[..4],
-      )
-    };
-
-    env.call_method(plugin_manager, method, signature, args)?;
+      )?;
+    }
 
     Ok(())
   }
@@ -439,7 +439,7 @@ pub(crate) fn run_command<R: Runtime, C: AsRef<str>, F: FnOnce(PluginResponse) +
     serde_json::to_string(&payload).map_err(PluginInvokeError::CannotSerializePayload)?;
   let guard = PendingCallGuard::new(handler);
   let contextual = origin.is_some();
-  let invoke = move |id, env: &mut JNIEnv<'_>, activity: &JObject<'_>| {
+  let invoke = move |id, env: &mut Env<'_>, activity: &JObject<'_>| {
     if let Err(e) = run(id, &name, &command, &payload, env, activity, contextual) {
       complete_pending_call(id, || {
         Err(if contextual {

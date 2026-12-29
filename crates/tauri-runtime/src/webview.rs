@@ -77,7 +77,7 @@ pub enum DownloadEvent<'a> {
 
 #[cfg(target_os = "android")]
 pub struct CreationContext<'a, 'b> {
-  pub env: &'a mut jni::JNIEnv<'b>,
+  pub env: &'a mut jni::Env<'b>,
   pub activity: &'a jni::objects::JObject<'b>,
   pub webview: &'a jni::objects::JObject<'b>,
 }

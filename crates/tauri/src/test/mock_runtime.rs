@@ -287,7 +287,7 @@ impl<T: UserEvent> RuntimeHandle<T> for MockRuntimeHandle {
   #[cfg(target_os = "android")]
   fn find_class<'a>(
     &self,
-    env: &mut jni::JNIEnv<'a>,
+    env: &mut jni::Env<'a>,
     activity: &jni::objects::JObject<'_>,
     name: impl Into<String>,
   ) -> std::result::Result<jni::objects::JClass<'a>, jni::errors::Error> {
@@ -297,7 +297,7 @@ impl<T: UserEvent> RuntimeHandle<T> for MockRuntimeHandle {
   #[cfg(target_os = "android")]
   fn run_on_android_context<F>(&self, f: F)
   where
-    F: FnOnce(&mut jni::JNIEnv<'_>, &jni::objects::JObject<'_>, &jni::objects::JObject<'_>)
+    F: FnOnce(&mut jni::Env<'_>, &jni::objects::JObject<'_>, &jni::objects::JObject<'_>)
       + Send
       + 'static,
   {

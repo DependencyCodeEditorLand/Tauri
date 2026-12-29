@@ -2542,9 +2542,9 @@ impl<R: Runtime> WebviewWindow<R> {
   ///
   ///         #[cfg(target_os = "android")]
   ///         {
-  ///           use jni::objects::JValue;
+  ///           use jni::{jni_sig, jni_str, objects::JValue};
   ///           webview.jni_handle().exec(|env, _, webview| {
-  ///             env.call_method(webview, "zoomBy", "(F)V", &[JValue::Float(4.)]).unwrap();
+  ///             env.call_method(webview, jni_str!("zoomBy"), jni_sig!("(F)V"), &[JValue::Float(4.)]).unwrap();
   ///           })
   ///         }
   ///       });

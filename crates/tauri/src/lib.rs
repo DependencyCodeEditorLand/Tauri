@@ -144,7 +144,7 @@ macro_rules! android_binding {
   ($domain:ident, $app_name:ident, $main:ident, $wry:path) => {
     use $wry::{
       android_setup,
-      prelude::{JClass, JNIEnv, JString},
+      prelude::{Env, EnvUnowned, JClass, JniError, JniResult, JString, Outcome},
     };
 
     ::tauri::wry::android_binding!($domain, $app_name, $wry);
@@ -170,19 +170,26 @@ macro_rules! android_binding {
     // this function is a glue between PluginManager.kt > handlePluginResponse and Rust
     #[allow(non_snake_case)]
     pub fn handlePluginResponse(
-      mut env: JNIEnv,
+      env: &mut Env<'_>,
       _: JClass,
       id: i32,
       success: JString,
       error: JString,
-    ) {
-      ::tauri::handle_android_plugin_response(&mut env, id, success, error);
+    ) -> JniResult<()> {
+      ::tauri::handle_android_plugin_response(env, id, success, error);
+      Ok(())
     }
 
     // this function is a glue between PluginManager.kt > sendChannelData and Rust
     #[allow(non_snake_case)]
-    pub fn sendChannelData(mut env: JNIEnv, _: JClass, id: i64, data: JString) {
-      ::tauri::send_channel_data(&mut env, id, data);
+    pub fn sendChannelData(
+      env: &mut Env<'_>,
+      _: JClass,
+      id: i64,
+      data: JString,
+    ) -> JniResult<()> {
+      ::tauri::send_channel_data(env, id, data);
+      Ok(())
     }
   };
 }
